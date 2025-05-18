@@ -3,18 +3,10 @@
 import uuid
 import pytest
 from httpx import AsyncClient
-from app.config import settings, logger  # Importa el logger global
+from app.config import logger
+from .utils import PASSWORD, get_base_url
 
-PASSWORD = "securepassword123"
 
-def get_base_url():
-    """
-    Devuelve el primer origen permitido como base_url para httpx.
-    """
-    origins = settings.ALLOWED_ORIGINS
-    if isinstance(origins, list):
-        return origins[0]
-    return origins
 
 @pytest.mark.asyncio
 async def test_register_user():
@@ -44,7 +36,7 @@ async def test_login_user():
         logger.info(f"Registrando usuario con email: {email}")
         reg = await client.post(
             "/auth/register",
-            json={"email": email, "password": PASSWORD },
+            json={"email": email, "password": PASSWORD},
         )
         logger.info(f"Respuesta del servidor al registro: {reg.status_code} - {reg.text}")
         assert reg.status_code == 201, f"Registro falló: {reg.text}"
@@ -56,7 +48,6 @@ async def test_login_user():
             data={"username": email, "password": PASSWORD},
         )
         logger.info(f"Respuesta del servidor al inicio de sesión: {login.status_code}")
-        # FastAPI-Users responde 204 No Content al hacer login por cookie
         assert login.status_code == 204, login.text
         assert "threadfit_cookie" in login.cookies
         logger.info("Inicio de sesión completado con éxito.")

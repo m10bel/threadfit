@@ -1,20 +1,9 @@
-# tests/test_posts.py
-
 import uuid
 import pytest
 from httpx import AsyncClient
-from app.config import settings, logger
+from app.config import logger
+from .utils import PASSWORD, get_base_url
 
-PASSWORD = "securepassword123"
-
-def get_base_url():
-    """
-    Devuelve el primer origen permitido como base_url para httpx.
-    """
-    origins = settings.ALLOWED_ORIGINS
-    if isinstance(origins, list):
-        return origins[0]
-    return origins
 
 @pytest.mark.asyncio
 async def test_create_post():
@@ -25,7 +14,7 @@ async def test_create_post():
         logger.info(f"Registrando usuario con email: {email}")
         reg = await client.post(
             "/auth/register",
-            json={"email": email, "password": PASSWORD, "batch_id": None},
+            json={"email": email, "password": PASSWORD},
         )
         assert reg.status_code == 201, f"Registro falló: {reg.text}"
         logger.info("Usuario registrado con éxito.")
@@ -58,7 +47,7 @@ async def test_list_posts():
         # Registro + login
         reg = await client.post(
             "/auth/register",
-            json={"email": email, "password": PASSWORD, "batch_id": None},
+            json={"email": email, "password": PASSWORD},
         )
         assert reg.status_code == 201, f"Registro falló: {reg.text}"
 

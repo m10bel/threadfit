@@ -1,14 +1,14 @@
 import csv
 from io import BytesIO, StringIO
-
 from fastapi.responses import StreamingResponse
-from app.db import Comment, Post, User
+from app.db import User, Post, Comment
 from reportlab.lib.pagesizes import letter
 from reportlab.lib import colors
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import (
     SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
 )
+from typing import Literal
 
 def to_dict_user(user: User) -> dict:
     return {
@@ -80,3 +80,38 @@ def pdf_response(title: str, headers: list, rows: list, filename: str):
         media_type="application/pdf",
         headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
+
+def export_data(
+    data: list,
+    entity: Literal["user", "post", "comment"],
+    format: Literal["json", "csv", "pdf", "none"] = "json"
+):
+    if format == "none":
+        return {"msg": "Datos generados y guardados en la base de datos."}
+    if entity == "user":
+        dicts = [to_dict_user(u) for u in data]
+        fields = ["id", "email", "is_active", "is_superuser", "is_verified"]
+        headers = ["ID", "Email", "Activo", "Superusuario", "Verificado"]
+        filename = "users"
+    elif entity == "post":
+        dicts = [to_dict_post(p) for p in data]
+        fields = ["id", "title", "content", "is_published", "user_id"]
+        headers = ["ID", "Título", "Contenido", "Publicado", "User ID"]
+        filename = "posts"
+    elif entity == "comment":
+        dicts = [to_dict_comment(c) for c in data]
+        fields = ["id", "content", "post_id", "user_id"]
+        headers = ["ID", "Contenido", "Post ID", "User ID"]
+        filename = "comments"
+    else:
+        raise ValueError("Entidad no soportada")
+
+    if format == "json":
+        return {"data": dicts}
+    elif format == "csv":
+        return csv_response(dicts, fields, f"{filename}.csv")
+    elif format == "pdf":
+        rows = [[d[f] for f in fields] for d in dicts]
+        return pdf_response(f"{filename.capitalize()} generados", headers, rows, f"{filename}.pdf")
+    else:
+        raise ValueError("Formato no soportado")

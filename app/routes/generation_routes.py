@@ -1,12 +1,19 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 import asyncio
 
 from app.routes.schemas import CommentRequest, PostRequest, UserRequest
 from app.services.auth_service import current_active_user, get_token_from_cookie, get_user_manager
-from app.db import User,get_db_session
+from app.db import User, get_db_session
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import logger
-from app.services.synthetic_service import create_batch, create_fake_user, create_fake_post, create_fake_comment, set_fake_seed
+from app.services.synthetic_service import (
+    create_batch,
+    create_fake_user,
+    create_fake_post,
+    create_fake_comment,
+    set_fake_seed,
+)
+from app.services.synthetic_export_service import export_data
 from sqlalchemy.exc import IntegrityError
 
 synthetic_router = APIRouter(prefix="/synthetic", tags=["Synthetic Data Generation"])
@@ -18,6 +25,7 @@ def _safe_sleep(speed: float):
 @synthetic_router.post("/users", summary="Generar y registrar usuarios ficticios")
 async def generate_users(
     request: UserRequest,
+    format: str = Query("json", enum=["json", "csv", "pdf", "none"]),
     token: str = Depends(get_token_from_cookie),
     current_user: User = Depends(current_active_user),
     db: AsyncSession = Depends(get_db_session),
@@ -36,11 +44,12 @@ async def generate_users(
         generated_users.append(user_data)
         await asyncio.sleep(_safe_sleep(request.speed_multiplier))
     logger.info(f"Generación de usuarios completada. Total: {len(generated_users)}")
-    return {"msg": f"{request.num_users} usuarios registrados con éxito.", "batch_id": batch_id, "data": generated_users}
+    return export_data(generated_users, "user", format)
 
 @synthetic_router.post("/posts", summary="Generar y registrar publicaciones ficticias")
 async def generate_posts(
     request: PostRequest,
+    format: str = Query("json", enum=["json", "csv", "pdf", "none"]),
     token: str = Depends(get_token_from_cookie),
     current_user: User = Depends(current_active_user),
     db: AsyncSession = Depends(get_db_session),
@@ -68,11 +77,12 @@ async def generate_posts(
         generated_posts.append(post_data)
         await asyncio.sleep(_safe_sleep(request.speed_multiplier))
     logger.info(f"Generación de publicaciones completada. Total: {len(generated_posts)}")
-    return {"msg": f"{request.num_posts} publicaciones registradas con éxito.", "batch_id": batch_id, "data": generated_posts}
+    return export_data(generated_posts, "post", format)
 
 @synthetic_router.post("/comments", summary="Generar y registrar comentarios ficticios")
 async def generate_comments(
     request: CommentRequest,
+    format: str = Query("json", enum=["json", "csv", "pdf", "none"]),
     token: str = Depends(get_token_from_cookie),
     current_user: User = Depends(current_active_user),
     db: AsyncSession = Depends(get_db_session),
@@ -90,4 +100,4 @@ async def generate_comments(
         generated_comments.append(comment_data)
         await asyncio.sleep(_safe_sleep(request.speed_multiplier))
     logger.info(f"Generación de comentarios completada. Total: {len(generated_comments)}")
-    return {"msg": f"{request.num_comments} comentarios registrados con éxito.", "batch_id": batch_id, "data": generated_comments}
+    return export_data(generated_comments, "comment", format)

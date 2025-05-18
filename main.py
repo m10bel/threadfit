@@ -8,7 +8,7 @@ from app.routes.profile_routes import profile_router
 from app.routes.posts_routes import posts_router
 from app.routes.interactions_routes import interactions_router
 from app.routes.generation_routes import synthetic_router
-from app.routes.data_collection_routes import data_router
+from app.socket.websocket_service import router as synthetic_ws_router
 
 # Configuración y logging
 from app.config import logger, settings
@@ -44,7 +44,7 @@ def register_routers(app: FastAPI):
     app.include_router(posts_router)
     app.include_router(interactions_router)
     app.include_router(synthetic_router)
-    app.include_router(data_router)
+    app.include_router(synthetic_ws_router)  
 
 # Registro de routers
 register_routers(app)

@@ -2,6 +2,7 @@ import uuid
 from app.db import Batch, Post, Comment
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import HTTPException, status
+from app.db.models import User
 from app.services.auth_service import get_user_manager
 from app.routes.schemas import UserCreate
 
@@ -30,7 +31,7 @@ async def create_batch(db: AsyncSession, user_id: str) -> str:
 async def create_fake_user(
     db: AsyncSession,
     user_manager=None,
-) -> dict:
+) -> User:
     user_data = {
         "email": fake.email(),
         "password": fake.password(length=10),
@@ -46,13 +47,9 @@ async def create_fake_user(
     except Exception as e:
         raise RuntimeError(f"Error al crear usuario con FastAPI Users: {e}")
 
-    return {
-        "id": str(user.id),
-        "email": user.email,
-        "password": user_data["password"],
-    }
+    return user
 
-async def create_fake_post(db: AsyncSession, user_id: str) -> dict:
+async def create_fake_post(db: AsyncSession, user_id: str) -> Post:
     post_data = {
         "title": fake.sentence(),
         "content": fake.paragraph(),
@@ -67,14 +64,9 @@ async def create_fake_post(db: AsyncSession, user_id: str) -> dict:
     except Exception as e:
         await db.rollback()
         raise RuntimeError(f"Error al crear publicación: {e}")
-    return {
-        "id": str(new_post.id),
-        "title": new_post.title,
-        "content": new_post.content,
-        "user_id": str(new_post.user_id),
-    }
+    return new_post
 
-async def create_fake_comment(db: AsyncSession, user_id: str, post_id: str) -> dict:
+async def create_fake_comment(db: AsyncSession, user_id: str, post_id: str) -> Comment:
     comment_data = {
         "content": fake.sentence(),
         "post_id": post_id,
@@ -88,9 +80,4 @@ async def create_fake_comment(db: AsyncSession, user_id: str, post_id: str) -> d
     except Exception as e:
         await db.rollback()
         raise RuntimeError(f"Error al crear comentario: {e}")
-    return {
-        "id": str(new_comment.id),
-        "content": new_comment.content,
-        "post_id": str(new_comment.post_id),
-        "user_id": str(new_comment.user_id),
-    }
+    return new_comment

@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebSocket Synthetic Tester</title>
+  <style>
+    body { font-family: monospace; background: #f9f9f9; }
+    #log { background: #222; color: #0f0; padding: 1em; height: 300px; overflow-y: auto; }
+    input, select, button { margin: 0.2em; }
+    .param-row { margin-bottom: 0.5em; }
+    label { margin-right: 0.5em; }
+  </style>
+</head>
+<body>
+  <h2>WebSocket Synthetic Tester</h2>
+  <div>
+    <label>Comando:
+      <select id="command" onchange="renderParams()">
+        <option value="set_seed">set_seed</option>
+        <option value="create_batch">create_batch</option>
+        <option value="create_user">create_user</option>
+        <option value="create_post">create_post</option>
+        <option value="create_comment">create_comment</option>
+        <option value="export">export</option>
+      </select>
+    </label>
+    <span id="params"></span>
+    <input id="payload" placeholder='Payload JSON (opcional)' size="40" style="display:none;">
+    <button onclick="sendCommand()">Enviar</button>
+    <button onclick="connectWS()">Conectar</button>
+    <button onclick="disconnectWS()">Desconectar</button>
+  </div>
+  <pre id="log"></pre>
+  <script>
+    let ws = null;
+    let wsUrl = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/synthetic";
+
+    function log(msg) {
+      const logEl = document.getElementById("log");
+      logEl.textContent += msg + "\n";
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function connectWS() {
+      if (ws && ws.readyState === 1) {
+        log("Ya conectado.");
+        return;
+      }
+      ws = new WebSocket(wsUrl);
+      ws.onopen = () => log("WebSocket conectado.");
+      ws.onclose = () => log("WebSocket desconectado.");
+      ws.onerror = e => log("WebSocket error: " + e);
+      ws.onmessage = e => {
+        log("<< " + e.data);
+        try {
+          const data = JSON.parse(e.data);
+          if (
+            data.status === "export_ready" &&
+            data.data_base64 &&
+            data.filename
+          ) {
+            // Crear enlace de descarga
+            const link = document.createElement("a");
+            link.href = "data:application/octet-stream;base64," + data.data_base64;
+            link.download = data.filename;
+            link.textContent = "Descargar " + data.filename;
+            link.style.display = "block";
+            // Añadir el enlace al log
+            const logEl = document.getElementById("log");
+            logEl.appendChild(link);
+          }
+        } catch (err) {
+          // No es JSON, ignorar
+        }
+      };
+    }
+
+    function disconnectWS() {
+      if (ws) ws.close();
+    }
+
+    function renderParams() {
+      const cmd = document.getElementById("command").value;
+      const paramsDiv = document.getElementById("params");
+      const payloadInput = document.getElementById("payload");
+      paramsDiv.innerHTML = "";
+      payloadInput.style.display = "none";
+
+      if (cmd === "set_seed") {
+        paramsDiv.innerHTML = `
+          <span class="param-row">
+            <label>seed: <input type="number" id="param-seed" style="width:80px"></label>
+          </span>
+        `;
+      } else if (cmd === "create_user") {
+        paramsDiv.innerHTML = `
+          <span class="param-row">
+            <label>num_users: <input type="number" id="param-num_users" min="1" value="1" style="width:60px"></label>
+          </span>
+        `;
+      } else if (cmd === "create_post") {
+        paramsDiv.innerHTML = `
+          <span class="param-row">
+            <label>num_posts: <input type="number" id="param-num_posts" min="1" value="1" style="width:60px"></label>
+          </span>
+        `;
+      } else if (cmd === "create_comment") {
+        paramsDiv.innerHTML = `
+          <span class="param-row">
+            <label>post_id*: <input type="text" id="param-post_id" placeholder="Obligatorio" style="width:180px"></label>
+            <label>num_comments: <input type="number" id="param-num_comments" min="1" value="1" style="width:60px"></label>
+          </span>
+        `;
+      } else if (cmd === "export") {
+        paramsDiv.innerHTML = `
+          <span class="param-row">
+            <label>entity: 
+              <select id="param-entity">
+                <option value="user">user</option>
+                <option value="post">post</option>
+                <option value="comment">comment</option>
+              </select>
+            </label>
+            <label>format: 
+              <select id="param-format">
+                <option value="json">json</option>
+                <option value="csv">csv</option>
+                <option value="pdf">pdf</option>
+              </select>
+            </label>
+          </span>
+        `;
+      } else {
+        // For create_batch and others, allow custom JSON
+        payloadInput.style.display = "";
+      }
+    }
+
+    function buildPayload() {
+      const cmd = document.getElementById("command").value;
+      if (cmd === "set_seed") {
+        const seed = document.getElementById("param-seed").value;
+        return seed ? { seed: Number(seed) } : {};
+      }
+      if (cmd === "create_user") {
+        const num_users = document.getElementById("param-num_users").value;
+        return num_users ? { num_users: Number(num_users) } : {};
+      }
+      if (cmd === "create_post") {
+        const num_posts = document.getElementById("param-num_posts").value;
+        return num_posts ? { num_posts: Number(num_posts) } : {};
+      }
+      if (cmd === "create_comment") {
+        const post_id = document.getElementById("param-post_id").value.trim();
+        const num_comments = document.getElementById("param-num_comments").value;
+        let payload = {};
+        if (post_id) payload.post_id = post_id;
+        if (num_comments) payload.num_comments = Number(num_comments);
+        return payload;
+      }
+      if (cmd === "export") {
+        const entity = document.getElementById("param-entity").value;
+        const format = document.getElementById("param-format").value;
+        return { entity, format };
+      }
+      // For create_batch and others, allow custom JSON
+      const raw = document.getElementById("payload").value.trim();
+      if (raw) {
+        try {
+          return JSON.parse(raw);
+        } catch (e) {
+          log("Payload inválido: " + e);
+          return {};
+        }
+      }
+      return {};
+    }
+
+    function sendCommand() {
+      if (!ws || ws.readyState !== 1) {
+        log("WebSocket no conectado.");
+        return;
+      }
+      const cmd = document.getElementById("command").value;
+      const payload = buildPayload();
+      if (cmd === "create_comment" && !payload.post_id) {
+        log("El campo post_id es obligatorio para crear comentarios.");
+        return;
+      }
+      const msg = { command: cmd, payload: payload };
+      ws.send(JSON.stringify(msg));
+      log(">> " + JSON.stringify(msg));
+    }
+
+    // Inicializa los parámetros al cargar la página
+    window.onload = renderParams;
+  </script>
+</body>
+</html>

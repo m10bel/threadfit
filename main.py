@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 # Importación de routers de la aplicación
 from app.routes.auth_routes import auth_router
@@ -34,6 +35,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Sirve la carpeta 'frontend' en la ruta '/frontend'
+app.mount("/frontend", StaticFiles(directory="frontend"), name="frontend")
 
 def register_routers(app: FastAPI):
     """

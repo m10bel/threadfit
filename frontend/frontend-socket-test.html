@@ -17,8 +17,6 @@
   <div>
     <label>Comando:
       <select id="command" onchange="renderParams()">
-        <option value="set_seed">set_seed</option>
-        <option value="create_batch">create_batch</option>
         <option value="create_user">create_user</option>
         <option value="create_post">create_post</option>
         <option value="create_comment">create_comment</option>
@@ -52,26 +50,35 @@
       ws.onclose = () => log("WebSocket desconectado.");
       ws.onerror = e => log("WebSocket error: " + e);
       ws.onmessage = e => {
-        log("<< " + e.data);
         try {
           const data = JSON.parse(e.data);
+
+          // Mostrar progreso
+          if (data.status === "progress") {
+            log(`[Progreso] ${data.type}: ${data.current} de ${data.total}`);
+            return;
+          }
+
+          // Mostrar enlace de descarga si es export_ready
           if (
             data.status === "export_ready" &&
             data.data_base64 &&
             data.filename
           ) {
-            // Crear enlace de descarga
             const link = document.createElement("a");
             link.href = "data:application/octet-stream;base64," + data.data_base64;
             link.download = data.filename;
             link.textContent = "Descargar " + data.filename;
             link.style.display = "block";
-            // Añadir el enlace al log
-            const logEl = document.getElementById("log");
-            logEl.appendChild(link);
+            document.getElementById("log").appendChild(link);
+            return;
           }
+
+          // Mostrar cualquier otro mensaje JSON
+          log("<< " + e.data);
         } catch (err) {
-          // No es JSON, ignorar
+          // No es JSON, mostrar como texto
+          log("<< " + e.data);
         }
       };
     }
@@ -87,22 +94,20 @@
       paramsDiv.innerHTML = "";
       payloadInput.style.display = "none";
 
-      if (cmd === "set_seed") {
-        paramsDiv.innerHTML = `
-          <span class="param-row">
-            <label>seed: <input type="number" id="param-seed" style="width:80px"></label>
-          </span>
-        `;
-      } else if (cmd === "create_user") {
+      if (cmd === "create_user") {
         paramsDiv.innerHTML = `
           <span class="param-row">
             <label>num_users: <input type="number" id="param-num_users" min="1" value="1" style="width:60px"></label>
+            <label>speed_multiplier: <input type="number" id="param-speed_multiplier" min="0.1" step="0.1" placeholder="1.0 (normal)" style="width:80px"></label>
+            <label>seed: <input type="number" id="param-seed" style="width:80px" placeholder="(opcional)"></label>
           </span>
         `;
       } else if (cmd === "create_post") {
         paramsDiv.innerHTML = `
           <span class="param-row">
             <label>num_posts: <input type="number" id="param-num_posts" min="1" value="1" style="width:60px"></label>
+            <label>speed_multiplier: <input type="number" id="param-speed_multiplier" min="0.1" step="0.1" placeholder="1.0 (normal)" style="width:80px"></label>
+            <label>seed: <input type="number" id="param-seed" style="width:80px" placeholder="(opcional)"></label>
           </span>
         `;
       } else if (cmd === "create_comment") {
@@ -110,6 +115,8 @@
           <span class="param-row">
             <label>post_id*: <input type="text" id="param-post_id" placeholder="Obligatorio" style="width:180px"></label>
             <label>num_comments: <input type="number" id="param-num_comments" min="1" value="1" style="width:60px"></label>
+            <label>speed_multiplier: <input type="number" id="param-speed_multiplier" min="0.1" step="0.1" placeholder="1.0 (normal)" style="width:80px"></label>
+            <label>seed: <input type="number" id="param-seed" style="width:80px" placeholder="(opcional)"></label>
           </span>
         `;
       } else if (cmd === "export") {
@@ -137,26 +144,39 @@
       }
     }
 
+    // Modifica buildPayload para incluir seed si se indica
     function buildPayload() {
       const cmd = document.getElementById("command").value;
-      if (cmd === "set_seed") {
-        const seed = document.getElementById("param-seed").value;
-        return seed ? { seed: Number(seed) } : {};
-      }
       if (cmd === "create_user") {
         const num_users = document.getElementById("param-num_users").value;
-        return num_users ? { num_users: Number(num_users) } : {};
+        const speed = document.getElementById("param-speed_multiplier").value;
+        const seed = document.getElementById("param-seed").value;
+        let payload = {};
+        if (num_users) payload.num_users = Number(num_users);
+        if (speed) payload.speed_multiplier = Number(speed);
+        if (seed) payload.seed = Number(seed);
+        return payload;
       }
       if (cmd === "create_post") {
         const num_posts = document.getElementById("param-num_posts").value;
-        return num_posts ? { num_posts: Number(num_posts) } : {};
+        const speed = document.getElementById("param-speed_multiplier").value;
+        const seed = document.getElementById("param-seed").value;
+        let payload = {};
+        if (num_posts) payload.num_posts = Number(num_posts);
+        if (speed) payload.speed_multiplier = Number(speed);
+        if (seed) payload.seed = Number(seed);
+        return payload;
       }
       if (cmd === "create_comment") {
         const post_id = document.getElementById("param-post_id").value.trim();
         const num_comments = document.getElementById("param-num_comments").value;
+        const speed = document.getElementById("param-speed_multiplier").value;
+        const seed = document.getElementById("param-seed").value;
         let payload = {};
         if (post_id) payload.post_id = post_id;
         if (num_comments) payload.num_comments = Number(num_comments);
+        if (speed) payload.speed_multiplier = Number(speed);
+        if (seed) payload.seed = Number(seed);
         return payload;
       }
       if (cmd === "export") {

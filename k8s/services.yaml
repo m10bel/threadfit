@@ -1,0 +1,28 @@
+---
+# Service para exponer la aplicación
+apiVersion: v1
+kind: Service
+metadata:
+  name: threadfit-service
+spec:
+  selector:
+    app: threadfit
+  ports:
+  - protocol: TCP
+    port: 8000
+    targetPort: 8000
+  type: ClusterIP
+---
+# Service para la base de datos PostgreSQL
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-db
+spec:
+  selector:
+    app: postgres          
+  ports:
+    - port: 5432           
+      targetPort: 5432     
+  type: ClusterIP          
+---

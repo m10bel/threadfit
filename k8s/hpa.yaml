@@ -1,0 +1,39 @@
+---
+# Horizontal Pod Autoscaler para la aplicación FastAPI
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: threadfit-app-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: threadfit-app
+  minReplicas: 1
+  maxReplicas: 8
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 10   # Escala más rápido
+      policies:
+      - type: Percent
+        value: 100
+        periodSeconds: 10
+    scaleDown:
+      stabilizationWindowSeconds: 10   # Reduce más rápido
+      policies:
+      - type: Percent
+        value: 100
+        periodSeconds: 10
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 35   # Objetivo de CPU más alto para ver más variación
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 35   # Objetivo de memoria más alto para permitir escalado hacia abajo

@@ -1,6 +1,21 @@
 # ThreadFit
 
-API de ejemplo para gestión de publicaciones, usuarios y generación de datos sintéticos, lista para despliegue en Docker y Kubernetes con autoescalado (HPA).
+**ThreadFit** es una API moderna para la gestión de publicaciones, usuarios y generación de datos sintéticos, lista para despliegue en Docker y Kubernetes con autoescalado (HPA). Incluye autenticación segura, exportación de datos en múltiples formatos y soporte para WebSockets.
+
+---
+
+## Tabla de Contenidos
+
+- [Características principales](#características-principales)
+- [Arquitectura y tecnologías](#arquitectura-y-tecnologías)
+- [Instalación y ejecución local](#instalación-y-ejecución-local)
+- [Variables de entorno](#variables-de-entorno)
+- [Migraciones de base de datos](#migraciones-de-base-de-datos)
+- [Despliegue en Kubernetes](#despliegue-en-kubernetes)
+- [Pruebas automáticas](#pruebas-automáticas)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [Ejemplos de uso](#ejemplos-de-uso)
+- [Notas adicionales](#notas-adicionales)
 
 ---
 
@@ -9,15 +24,31 @@ API de ejemplo para gestión de publicaciones, usuarios y generación de datos s
 - **FastAPI** con autenticación JWT y cookies seguras.
 - **PostgreSQL** como base de datos principal.
 - **Generación de datos sintéticos** (usuarios, posts, comentarios).
-- **WebSockets** para generación en tiempo real.
+- **WebSockets** para generación y exportación en tiempo real.
 - **Exportación de datos** en JSON, CSV y PDF.
 - **Preparado para despliegue en Docker y Kubernetes**.
-- **Autoescalado con HPA** (Horizontal Pod Autoscaler) en Kubernetes.
+- **Autoescalado con HPA** (Horizontal Pod Autoscaler).
 - **Certificados TLS de desarrollo incluidos**.
+- **Pruebas automáticas** con Pytest y WebSockets.
 
 ---
 
-## 🐳 Ejecución local con Docker Compose
+## 🏗️ Arquitectura y tecnologías
+
+- **Backend:** FastAPI + SQLAlchemy + Alembic
+- **Base de datos:** PostgreSQL
+- **Autenticación:** FastAPI Users (JWT + Cookies)
+- **Datos sintéticos:** Faker
+- **Exportación:** CSV, PDF (ReportLab), JSON
+- **WebSockets:** Generación y exportación en tiempo real
+- **Contenedores:** Docker, Docker Compose
+- **Orquestación:** Kubernetes (manifiestos en `k8s/`)
+- **Certificados:** TLS de desarrollo en `certs/`
+- **Frontend de prueba:** HTML para WebSocket en `frontend/`
+
+---
+
+## 🐳 Instalación y ejecución local
 
 ### 1. Requisitos previos
 
@@ -44,7 +75,7 @@ COOKIE_NAME=threadfit_cookie
 ### 3. Construcción y ejecución
 
 ```bash
-docker-compose up --build
+docker compose up --build
 ```
 
 Esto levantará:
@@ -60,6 +91,16 @@ Esto levantará:
 
 - Los datos de PostgreSQL se almacenan en el volumen `pgdata`.
 - Los certificados TLS están en `certs/`.
+
+---
+
+## 🛠️ Migraciones de base de datos
+
+Antes de usar la API, asegúrate de que las tablas estén creadas y migradas con Alembic.
+
+```bash
+docker compose exec fastapi-server alembic upgrade head
+```
 
 ---
 
@@ -83,6 +124,7 @@ Esto levantará:
 ### 3. Despliegue rápido
 
 ```bash
+cd k8s
 ./deploy.sh
 ```
 
@@ -113,12 +155,13 @@ Este script:
 
 ---
 
-## 🧪 Pruebas
+## 🧪 Pruebas automáticas
 
-- Ejecuta los tests con `pytest`:
-  ```bash
-  pytest
-  ```
+- Ejecuta los tests con Pytest (incluye pruebas de endpoints y WebSockets):
+
+```bash
+pytest
+```
 
 ---
 
@@ -128,18 +171,90 @@ Este script:
 app/
   config/
   db/
-  real_time/
   routes/
-  synthetic_data/
-  ...
-k8s/
+  services/
+  socket/
 certs/
+frontend/
+k8s/
 tests/
 main.py
 compose.yaml
 Dockerfile
-...
+alembic.ini
+pytest.ini
+.env
 ```
+
+---
+
+## 💡 Ejemplos de uso
+
+### Registro y login de usuario
+
+```http
+POST /auth/register
+{
+  "email": "usuario@ejemplo.com",
+  "password": "contraseña_segura"
+}
+```
+
+```http
+POST /auth/login
+Content-Type: application/x-www-form-urlencoded
+
+username=usuario@ejemplo.com&password=contraseña_segura
+```
+
+### Crear publicación
+
+```http
+POST /posts/create_post
+{
+  "title": "Mi primer post",
+  "content": "¡Hola mundo!",
+  "is_published": true
+}
+```
+
+### Generar usuarios sintéticos
+
+```http
+POST /synthetic/users?format=json
+{
+  "num_users": 5,
+  "speed_multiplier": 1.0
+}
+```
+
+### Exportar usuarios en PDF vía WebSocket
+
+1. Conéctate a `wss://localhost:8000/ws/synthetic` (usa el archivo `frontend/frontend-socket-test.html`).
+2. Envía:
+   ```json
+   {
+     "command": "export",
+     "payload": { "entity": "user", "format": "pdf" }
+   }
+   ```
+
+---
+
+## 📑 Endpoints principales
+
+- `/auth/register` — Registro de usuario
+- `/auth/login` — Login de usuario
+- `/user/profile` — Perfil del usuario autenticado
+- `/posts/create_post` — Crear publicación
+- `/posts/all_posts` — Listar publicaciones paginadas
+- `/interactions/{post_id}/comments` — Comentar y listar comentarios
+- `/synthetic/users` — Generar usuarios sintéticos
+- `/synthetic/posts` — Generar publicaciones sintéticas
+- `/synthetic/comments` — Generar comentarios sintéticos
+- `/ws/synthetic` — WebSocket para generación/exportación en tiempo real
+
+Consulta la documentación interactiva en [https://localhost:8000/docs](https://localhost:8000/docs).
 
 ---
 
@@ -148,20 +263,7 @@ Dockerfile
 - La aplicación está configurada para desarrollo y producción.
 - Puedes modificar los certificados en `certs/` para tu entorno.
 - El autoescalado (HPA) requiere métricas habilitadas en tu clúster Kubernetes.
-
----
-
-## 🛠️ Inicializar y migrar la base de datos con Alembic
-
-Antes de usar la API, asegúrate de que las tablas estén creadas y migradas con Alembic.
-
-### 1. Ejecutar migraciones en Docker
-
-Con los contenedores levantados, ejecuta:
-
-```bash
-docker-compose exec fastapi-server alembic upgrade head
-```
+- El frontend de prueba para WebSockets está en [`frontend/frontend-socket-test.html`](frontend/frontend-socket-test.html).
 
 ---
 

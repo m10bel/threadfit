@@ -10,6 +10,7 @@ from app.routes.posts_routes import posts_router
 from app.routes.interactions_routes import interactions_router
 from app.routes.generation_routes import synthetic_router
 from app.socket.websocket_service import router as synthetic_ws_router
+from app.socket.socketio_service import socketio_app
 
 # Configuración y logging
 from app.config import logger, settings
@@ -52,6 +53,9 @@ def register_routers(app: FastAPI):
 
 # Registro de routers
 register_routers(app)
+# Montar Socket.IO (ruta separada para no interferir con /ws existente)
+app.mount("/ws-io", socketio_app)
+
 logger.info("Todos los routers han sido registrados.")
 
 # Eventos de ciclo de vida de la aplicación

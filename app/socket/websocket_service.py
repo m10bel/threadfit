@@ -24,6 +24,8 @@ from app.services.auth_service import UserManager, get_user_manager
 
 logger = logging.getLogger(__name__)
 
+# Socket.IO Explotar esta parte y seguridad más
+
 router = APIRouter(
     prefix="/ws",                # la URL final será /ws/...  (¡antes era /ws/ws!)
     tags=["Synthetic WebSocket"]

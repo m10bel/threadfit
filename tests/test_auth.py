@@ -6,7 +6,7 @@ from httpx import AsyncClient
 from app.config import logger
 from .utils import PASSWORD, get_base_url
 
-
+# Incluir fallos de autenticación en las pruebas
 
 @pytest.mark.asyncio
 async def test_register_user():

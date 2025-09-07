@@ -1,3 +1,11 @@
+"""Servicio de exportación de datos sintéticos en varios formatos (JSON, CSV, PDF).
+
+Proporciona funciones para:
+- Transformar modelos ORM (User, Post, Comment) a diccionarios serializables.
+- Generar respuestas StreamingResponse para CSV y PDF.
+- Unificar la lógica de exportación según entidad y formato.
+"""
+
 import csv
 from io import BytesIO, StringIO
 from fastapi.responses import StreamingResponse
@@ -10,7 +18,9 @@ from reportlab.platypus import (
 )
 from typing import Literal
 
+
 def to_dict_user(user: User) -> dict:
+    """Convierte una instancia de User a un diccionario serializable."""
     return {
         "id": str(user.id),
         "email": user.email,
@@ -19,7 +29,9 @@ def to_dict_user(user: User) -> dict:
         "is_verified": user.is_verified,
     }
 
+
 def to_dict_post(post: Post) -> dict:
+    """Convierte una instancia de Post a un diccionario serializable."""
     return {
         "id": str(post.id),
         "title": post.title,
@@ -28,7 +40,9 @@ def to_dict_post(post: Post) -> dict:
         "user_id": str(post.user_id),
     }
 
+
 def to_dict_comment(comment: Comment) -> dict:
+    """Convierte una instancia de Comment a un diccionario serializable."""
     return {
         "id": str(comment.id),
         "content": comment.content,
@@ -36,19 +50,38 @@ def to_dict_comment(comment: Comment) -> dict:
         "user_id": str(comment.user_id),
     }
 
+
 def csv_response(data: list, fieldnames: list, filename: str):
-    output = StringIO()
+    """
+    Genera una respuesta streaming con un CSV.
+
+    data: lista de diccionarios.
+    fieldnames: orden de las columnas.
+    filename: nombre del archivo a descargar.
+    """
+    output = StringIO()                     # Buffer en memoria para texto (CSV)
     writer = csv.DictWriter(output, fieldnames=fieldnames)
     writer.writeheader()
     for row in data:
         writer.writerow(row)
-    output.seek(0)
-    return StreamingResponse(output, media_type="text/csv", headers={
-        "Content-Disposition": f"attachment; filename={filename}"
-    })
+    output.seek(0)                          # Regresar el cursor al inicio
+    return StreamingResponse(
+        output,
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
+
 
 def pdf_response(title: str, headers: list, rows: list, filename: str):
-    buffer = BytesIO()
+    """
+    Genera una respuesta streaming con un PDF tabular.
+
+    title: título del documento.
+    headers: cabeceras de la tabla.
+    rows: filas (listas de valores en orden).
+    filename: nombre del archivo PDF.
+    """
+    buffer = BytesIO()  # Buffer binario para el PDF
     doc = SimpleDocTemplate(
         buffer,
         pagesize=letter,
@@ -61,7 +94,11 @@ def pdf_response(title: str, headers: list, rows: list, filename: str):
         Paragraph(title, styles["Title"]),
         Spacer(1, 12),
     ]
+
+    # Construcción de la tabla: primera fila = headers
     table = Table([headers] + rows, repeatRows=1)
+
+    # Estilos de la tabla: colores, fuentes, alineación y rejilla
     table.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.grey),
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.whitesmoke),
@@ -72,22 +109,35 @@ def pdf_response(title: str, headers: list, rows: list, filename: str):
         ("GRID", (0, 0), (-1, -1), 0.25, colors.black),
         ("ALIGN", (0, 0), (-1, -1), "LEFT"),
     ]))
+
     elements.append(table)
     doc.build(elements)
-    buffer.seek(0)
+    buffer.seek(0)  # Posicionar al inicio para la lectura por el cliente
+
     return StreamingResponse(
         buffer,
         media_type="application/pdf",
         headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
 
+
 def export_data(
     data: list,
     entity: Literal["user", "post", "comment"],
     format: Literal["json", "csv", "pdf", "none"] = "json"
 ):
+    """
+    Punto de entrada genérico para exportar datos.
+
+    data: lista de objetos ORM (User/Post/Comment).
+    entity: tipo de entidad a procesar.
+    format: formato de salida (json | csv | pdf | none).
+      none: solo confirma que se generaron los datos (no exporta).
+    """
     if format == "none":
         return {"msg": "Datos generados y guardados en la base de datos."}
+
+    # Selección de transformadores y metadatos según la entidad
     if entity == "user":
         dicts = [to_dict_user(u) for u in data]
         fields = ["id", "email", "is_active", "is_superuser", "is_verified"]
@@ -106,11 +156,14 @@ def export_data(
     else:
         raise ValueError("Entidad no soportada")
 
+    # Formatos soportados
     if format == "json":
+        # Devuelve directamente los diccionarios (útil para APIs)
         return {"data": dicts}
     elif format == "csv":
         return csv_response(dicts, fields, f"{filename}.csv")
     elif format == "pdf":
+        # Construye filas preservando el orden de 'fields'
         rows = [[d[f] for f in fields] for d in dicts]
         return pdf_response(f"{filename.capitalize()} generados", headers, rows, f"{filename}.pdf")
     else:

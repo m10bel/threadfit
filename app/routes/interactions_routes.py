@@ -2,9 +2,9 @@ import uuid
 from typing import List
 from sqlalchemy import select
 
-from fastapi import APIRouter, Depends, HTTPException,status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from app.db import get_db_session,Post, Comment, Like, User
+from app.db import get_db_session, Post, Comment, Like, User
 from app.services.auth_service import current_active_user
 from .schemas import (
     CommentCreate,
@@ -12,10 +12,11 @@ from .schemas import (
     MessageResponse,
 )
 
+# Router para endpoints de interacción (likes y comentarios)
 interactions_router = APIRouter(
-    prefix="/interactions",tags=["Likes & Comments"]
+    prefix="/interactions",
+    tags=["Likes & Comments"]
 )
-
 
 @interactions_router.get(
     "/{post_id}/comments",
@@ -28,42 +29,45 @@ async def get_comments(
 ) -> List[CommentOut]:
     """
     Devuelve los comentarios de una publicación específica.
+    Si no hay comentarios, retorna una lista vacía.
     """
+    # Consulta filtrando por post_id
     result = await db.execute(select(Comment).where(Comment.post_id == post_id))
     comments = result.scalars().all()
-    return comments  # Devuelve lista vacía si no hay comentarios
+    return comments
 
 @interactions_router.post(
     "/{post_id}/comments",
     response_model=MessageResponse[CommentOut],
     status_code=status.HTTP_201_CREATED,
     summary="Publicar un comentario en una publicación",
-    dependencies=[Depends(current_active_user)]
+    dependencies=[Depends(current_active_user)]  # Fuerza auth antes de entrar
 )
 async def post_comment(
     post_id: uuid.UUID,
     comment_data: CommentCreate,
     db: AsyncSession = Depends(get_db_session),
-    user: User = Depends(current_active_user),
+    user: User = Depends(current_active_user),  # Usuario autenticado
 ):
     """
-    Permite al usuario autenticado publicar un comentario en una publicación específica.
+    Crea un nuevo comentario en el post indicado.
+    El autor se toma del usuario autenticado.
     """
-    # Verificar si el post existe
+    # Validar existencia del post (evita FK fallida más tarde)
     post = await db.get(Post, post_id)
     if not post:
         raise HTTPException(status_code=404, detail="Publicación no encontrada.")
 
-    # Crear el comentario
+    # Instancia en memoria sin flush todavía
     new_comment = Comment(
         post_id=post_id,
-        user_id=user.id,  
+        user_id=user.id,
         content=comment_data.content,
     )
     db.add(new_comment)
     try:
-        await db.commit()
-        await db.refresh(new_comment)
+        await db.commit()          # Persiste
+        await db.refresh(new_comment)  # Obtiene valores generados (id, timestamps)
     except Exception as e:
         await db.rollback()
         raise HTTPException(
@@ -86,14 +90,15 @@ async def like_post(
     user: User = Depends(current_active_user),
 ):
     """
-    Permite al usuario autenticado dar like a una publicación.
+    Crea un like asociado al usuario autenticado para el post dado.
+    Evita duplicados verificando existencia previa.
     """
-    # Verificar si el post existe
+    # Verificar post
     post = await db.get(Post, post_id)
     if not post:
         raise HTTPException(status_code=404, detail="Publicación no encontrada.")
 
-    # Verificar si el like ya existe
+    # Verificar like duplicado (clave compuesta lógica user_id + post_id)
     existing_like = await db.execute(
         select(Like).where(Like.post_id == post_id, Like.user_id == user.id)
     )
@@ -102,7 +107,7 @@ async def like_post(
             status_code=400, detail="Ya has dado like a esta publicación."
         )
 
-    # Crear el like
+    # Insertar like
     new_like = Like(post_id=post_id, user_id=user.id)
     db.add(new_like)
     try:
@@ -126,9 +131,9 @@ async def unlike_post(
     user: User = Depends(current_active_user),
 ):
     """
-    Permite al usuario autenticado quitar su like de una publicación.
+    Elimina el like del usuario autenticado en el post indicado.
     """
-    # Verificar si el like existe
+    # Buscar like existente
     like = await db.execute(
         select(Like).where(Like.post_id == post_id, Like.user_id == user.id)
     )
@@ -138,7 +143,7 @@ async def unlike_post(
             status_code=404, detail="No has dado like a esta publicación."
         )
 
-    # Eliminar el like
+    # Eliminar y confirmar
     try:
         await db.delete(like)
         await db.commit()
@@ -163,21 +168,21 @@ async def delete_comment(
     user: User = Depends(current_active_user),
 ):
     """
-    Permite al usuario autenticado eliminar un comentario por su ID.
-    Solo el autor del comentario o un administrador puede eliminarlo.
+    Elimina un comentario. Solo su autor (o potencialmente un admin si se amplía la lógica)
+    puede hacerlo.
     """
-    # Verificar si el comentario existe
+    # Verificar existencia
     comment = await db.get(Comment, comment_id)
     if not comment:
         raise HTTPException(status_code=404, detail="Comentario no encontrado.")
 
-    # Verificar si el usuario es el autor del comentario o un administrador
+    # Autorización simple: autor == usuario
     if comment.user_id != user.id:
         raise HTTPException(
             status_code=403, detail="No tienes permiso para eliminar este comentario."
         )
 
-    # Eliminar el comentario
+    # Borrado
     try:
         await db.delete(comment)
         await db.commit()

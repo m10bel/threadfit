@@ -13,13 +13,13 @@ spec:
   maxReplicas: 8
   behavior:
     scaleUp:
-      stabilizationWindowSeconds: 10   # Escala más rápido
+      stabilizationWindowSeconds: 10
       policies:
       - type: Percent
         value: 100
         periodSeconds: 10
     scaleDown:
-      stabilizationWindowSeconds: 10   # Reduce más rápido
+      stabilizationWindowSeconds: 10 
       policies:
       - type: Percent
         value: 100
@@ -30,10 +30,11 @@ spec:
       name: cpu
       target:
         type: Utilization
-        averageUtilization: 35   # Objetivo de CPU más alto para ver más variación
+        averageUtilization: 35 
   - type: Resource
     resource:
       name: memory
       target:
         type: Utilization
-        averageUtilization: 35   # Objetivo de memoria más alto para permitir escalado hacia abajo
+        averageUtilization: 35 
+

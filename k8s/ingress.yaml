@@ -26,3 +26,5 @@ spec:
   - hosts:
     - threadfit.local
     secretName: threadfit-tls
+
+    

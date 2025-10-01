@@ -18,6 +18,7 @@ from app.services.synthetic_service import (
 )
 from app.services.synthetic_export_service import export_data, to_dict_user, to_dict_post, to_dict_comment
 from app.services.auth_service import get_user_manager, UserManager
+from app.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +28,7 @@ logger = logging.getLogger(__name__)
 # Puedes ajustar cors_allowed_origins a una lista concreta en producción.
 sio = socketio.AsyncServer(
     async_mode="asgi",
-    cors_allowed_origins="*",
+    cors_allowed_origins=[str(o) for o in settings.ALLOWED_ORIGINS],  # Antes: "*"
     ping_timeout=30,
     ping_interval=25,
 )
@@ -301,8 +302,8 @@ async def synthetic_command(sid, data):
             await _emit_error(sid, f"Unknown command: {command}")
 
     except Exception as exc:
-        logger.exception("Command error")
-        await _emit_error(sid, str(exc))
+        logger.exception("Command processing error")
+        return await _emit_error(sid, "Internal error")
     finally:
         try:
             await db.close()

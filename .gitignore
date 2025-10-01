@@ -1,4 +1,30 @@
 # TLS de desarrollo
+# Entornos / virtualenv
+.venv/
+.env
+.env.*
+!.env.example
+
+# Certificados y claves
+certs/
+*.pem
+*.key
+
+# Secretos Kubernetes
+k8s/secret.yaml
+
+# Dumps / backups
+*.sql
+*.dump
+
+# Py cache
 __pycache__/
-.vscode/
 .pytest_cache/
+
+# Coverage / reports
+htmlcov/
+.coverage*
+
+# IDE
+.vscode/
+.idea/

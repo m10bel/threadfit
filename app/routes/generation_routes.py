@@ -20,10 +20,8 @@ from sqlalchemy.exc import IntegrityError
 synthetic_router = APIRouter(prefix="/synthetic", tags=["Synthetic Data Generation"])
 
 def _safe_sleep(speed: float):
-    """Calcula un sleep mínimo para no saturar el event loop.
-    speed representa cuántos elementos por segundo se desean (aprox).
-    Retorna un valor mínimo de 0.01s para evitar bucles ajustados."""
-    return max(0.01, 1.0 / speed)
+    # speed = items/segundo; evitar valores extremos
+    return max(0.01, 1.0 / min(max(speed, 0.1), 10.0))
 
 @synthetic_router.post("/users", summary="Generar y registrar usuarios ficticios")
 async def generate_users(

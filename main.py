@@ -2,6 +2,8 @@ from fastapi import FastAPI
 from fastapi.responses import RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import Response
 
 # Importación de routers de la aplicación
 from app.routes.auth_routes import auth_router
@@ -39,6 +41,18 @@ app.add_middleware(
 
 # Sirve la carpeta 'frontend' en la ruta '/frontend'
 app.mount("/frontend", StaticFiles(directory="frontend"), name="frontend")
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request, call_next):
+        resp: Response = await call_next(request)
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("Referrer-Policy", "same-origin")
+        resp.headers.setdefault("Permissions-Policy", "geolocation=()")
+        resp.headers.setdefault("X-XSS-Protection", "0")
+        return resp
+
+app.add_middleware(SecurityHeadersMiddleware)
 
 def register_routers(app: FastAPI):
     """

@@ -66,11 +66,13 @@ def get_jwt_strategy() -> JWTStrategy:
 #  - cookie_httponly=True: mitiga ataques XSS (el JS del cliente no accede al token).
 #  - cookie_name: nombre consistente con el frontend.
 #  - cookie_max_age: alinea expiración de cookie con el lifetime del JWT.
+#  - cookie_samesite="lax": Mitiga CSRF básico manteniendo funcionalidad
 cookie_transport = CookieTransport(
     cookie_name=settings.COOKIE_NAME,
     cookie_max_age=settings.JWT_LIFETIME_SECONDS,
     cookie_secure=True,
-    cookie_httponly=True
+    cookie_httponly=True,
+    cookie_samesite="lax"  # Mitiga CSRF básico manteniendo funcionalidad
 )
 
 # Backend de autenticación:
